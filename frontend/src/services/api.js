@@ -1,6 +1,6 @@
 import { MOCK_STATES, MOCK_DISTRICTS, MOCK_MANDIS, MOCK_CROPS, MOCK_TICKER } from './mockData';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : null);
 
 export const mandiApi = {
   getStates: async () => {
@@ -37,50 +37,52 @@ export const mandiApi = {
     const cropMeta = MOCK_CROPS.find(c => c.id === cropId) || MOCK_CROPS[0];
     const commodityName = cropMeta.name.split(' ')[0]; // 'Wheat', 'Paddy', 'Onion', etc.
 
-    try {
-      const response = await fetch(
-        `${BASE_URL}/forecast?market=${encodeURIComponent(marketName)}&commodity=${encodeURIComponent(commodityName)}`,
-        { signal: AbortSignal.timeout(3000) }
-      );
+    if (BASE_URL) {
+      try {
+        const response = await fetch(
+          `${BASE_URL}/forecast?market=${encodeURIComponent(marketName)}&commodity=${encodeURIComponent(commodityName)}`,
+          { signal: AbortSignal.timeout(3000) }
+        );
 
-      if (response.ok) {
-        const data = await response.json();
-        return {
-          mandiId,
-          cropId,
-          cropName: cropMeta.name,
-          cropImage: cropMeta.image,
-          cropIcon: cropMeta.icon,
-          msp: cropMeta.msp,
-          mspYear: cropMeta.mspYear,
-          source: 'Agmarknet (data.gov.in)',
-          today: {
-            minPrice: data.today.min_price,
-            maxPrice: data.today.max_price,
-            modalPrice: data.today.modal_price,
-            unit: 'Quintal (100 kg)',
-            changePct: data.today.change_pct,
-            updatedAt: data.today.date ? new Date(data.today.date).toISOString() : new Date().toISOString(),
-          },
-          verdict: {
-            status: data.verdict.status,
-            key: data.verdict.key,
-            expectedChangePct: data.verdict.pct_change,
-            targetPrice: data.verdict.target_price,
-            reason: data.verdict.reason,
-          },
-          benchmark: data.benchmark,
-          forecast: data.forecast_7d.map(item => ({
-            date: item.date,
-            day: item.day,
-            forecastPrice: item.forecast_price,
-            lowerBound: item.lower_bound,
-            upperBound: item.upper_bound,
-          })),
-        };
+        if (response.ok) {
+          const data = await response.json();
+          return {
+            mandiId,
+            cropId,
+            cropName: cropMeta.name,
+            cropImage: cropMeta.image,
+            cropIcon: cropMeta.icon,
+            msp: cropMeta.msp,
+            mspYear: cropMeta.mspYear,
+            source: 'Agmarknet (data.gov.in)',
+            today: {
+              minPrice: data.today.min_price,
+              maxPrice: data.today.max_price,
+              modalPrice: data.today.modal_price,
+              unit: 'Quintal (100 kg)',
+              changePct: data.today.change_pct,
+              updatedAt: data.today.date ? new Date(data.today.date).toISOString() : new Date().toISOString(),
+            },
+            verdict: {
+              status: data.verdict.status,
+              key: data.verdict.key,
+              expectedChangePct: data.verdict.pct_change,
+              targetPrice: data.verdict.target_price,
+              reason: data.verdict.reason,
+            },
+            benchmark: data.benchmark,
+            forecast: data.forecast_7d.map(item => ({
+              date: item.date,
+              day: item.day,
+              forecastPrice: item.forecast_price,
+              lowerBound: item.lower_bound,
+              upperBound: item.upper_bound,
+            })),
+          };
+        }
+      } catch (err) {
+        console.info('[MandiSetu] Live backend unavailable, using client dataset engine');
       }
-    } catch (err) {
-      console.warn('[MandiSetu] Connecting via client fallback engine:', err.message);
     }
 
     // Client fallback
